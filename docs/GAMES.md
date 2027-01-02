@@ -27,6 +27,7 @@ A game that people play against each other, or whose score has to be beyond doub
   "descr": "A cat, a basement, and far too many rats.",
   "author": "Somebody",
   "author-url": "https://example.org/",
+  "doc-url": "https://example.org/game-guide",
   "page": "index.html",
   "css": "game.css",
   "poster": "poster.png",
@@ -51,6 +52,7 @@ Only `name` is required. The other properties are optional:
 | `descr` | Short description (up to 200 characters), shown in the menu and on the game page. |
 | `author` | Author name (up to 80 characters). |
 | `author-url` | Optional HTTPS URL for the author. If set, the author name links to it and opens in a new tab. |
+| `doc-url` | Optional HTTPS URL for the game's documentation. If set, a Documentation link appears on the game's page and opens in a new tab. |
 | `license` | Accepted for compatibility, but not currently displayed or used by the board. |
 | `page` | Relative path to the HTML page in `assets`; defaults to `index.html`. |
 | `css` | Relative path to a CSS file in `assets`, applied to the board's game page outside the game frame. |
