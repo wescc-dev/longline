@@ -203,22 +203,36 @@ Tried with Godot 4.4+, with the Compatibility renderer.
 
 ```gdscript
 # Bridge to Longline BBS game hosting Javascript
-# Usage:
-#   var who = await Board.ready_to_play()        # { player = { id, name, guest }, board, settings }
-#   await Board.ask("save", ["level", 3])
+#   var available = Board.is_there()
+#   var who = await Board.ready_to_play()
+#   var result = await Board.ask("save", ["level", 3])
 #   var level = await Board.ask("load", ["level"])
-#   await Board.ask("score", ["points", 1200])
+#   await Board.set_setting("loud", false)
+#   var loud = await Board.get_setting("loud", true)
+#   var player = await Board.get_signedin_player()
+#   var score = await Board.post_score("points", 1200)
+#   var leaders = await Board.get_top_scores("points", 10)
+#   var stopped = await Board.stop()
+
 extends Node
 
+## Emitted when a request completes, with its ID, success state, and result.
 signal answered(id: int, ok: bool, value: Variant)
+
+## JavaScript interface provided by the Longline hosting page.
 var _js: JavaScriptObject
-var _held := {} # the browser lets go of a function that nobody keeps
+
+## Keeps JavaScript callbacks alive until their requests complete.
+var _held := {}
+
+## Generates a unique ID for each request.
 var _last := 0
 
+## Returns true when the game is running in a browser with the Longline bridge.
 func is_there() -> bool:
 	return OS.has_feature("web") and JavaScriptBridge.get_interface("Longline") != null
 
-# null when something went wrong, or when the game runs somewhere else.
+## Sends a request to Longline and returns its result, or null if unavailable or unsuccessful.
 func ask(what: String, args: Array = []) -> Variant:
 	if not is_there(): return null
 	_js = JavaScriptBridge.get_interface("Longline")
@@ -226,23 +240,52 @@ func ask(what: String, args: Array = []) -> Variant:
 	var id := _last
 	_held[id] = JavaScriptBridge.create_callback(func(a): _done.call_deferred(id, bool(a[0]), str(a[1])))
 	_js.ask(what, JSON.stringify(args), _held[id])
+	# Wait for this request's response; other requests may complete first.
 	while true:
 		var r: Array = await answered
 		if r[0] == id: return r[2] if r[1] else null
 	return null
 
+## Releases the callback, decodes the response, and emits the completion signal.
 func _done(id: int, ok: bool, json: String) -> void:
 	_held.erase(id)
 	var value: Variant = JSON.parse_string(json)
 	if not ok: push_warning("Longline: %s" % value)
 	answered.emit(id, ok, value)
 
+## Returns the signed-in player's information from Longline.
+## The retuned player may be a guest. 
+## To ensure the player is signed in as a user, use get_signedin_player()
 func ready_to_play() -> Variant:
 	return await ask("who")
 
+## Sets a saved game setting through Longline.
+func set_setting(key: String, value: Variant) -> Variant:
+	return await ask("set", [key, value])
+
+## Gets a saved game setting, or returns the fallback if it is unset.
+func get_setting(key: String, fallback: Variant = null) -> Variant:
+	return await ask("get", [key, fallback])
+
+## Stops the game and returns to Longline's Play screen.
 func stop() -> bool:
 	if not is_there(): return false
 	return bool(await ask("stop"))
+
+## Returns the signed-in player, or null for a guest or when unavailable.
+func get_signedin_player() -> Variant:
+	var who = await LonglineBridge.ready_to_play()
+	if who != null && !who["player"]["guest"]:
+		return who
+	return null
+
+## Submits a score or completion value for the given leaderboard key.
+func post_score(key: String, value: Variant = true) -> Variant:
+	return await ask("score", [key, value])
+
+## Returns the top scores for the given key, up to the requested limit.
+func get_top_scores(key: String, limit: int = 10) -> Variant:
+	return await ask("top", [key, limit])
 
 ```
 
